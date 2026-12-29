@@ -1,0 +1,123 @@
+"""python robot.py test-pictures | episode"""
+import json
+import os
+import sys
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pictures
+import publish
+import story
+import video
+
+BASE = Path(__file__).parent
+WORK = BASE / "work"
+
+
+def load(name):
+    return json.loads((BASE / name).read_text(encoding="utf-8"))
+
+
+def test_pictures(settings):
+    """Three pictures of the same boy, to check he looks the same each time."""
+    characters = {"Chidi": "a 10 year old Nigerian boy toy figure, dark brown square head, short black hair, "
+                           "red pyjama shirt, blue shorts"}
+    moments = ["Chidi sits on his bed holding a small phone", "Chidi stands facing a closed wooden door at night",
+               "Chidi hides under a table holding a lantern"]
+    for i, moment in enumerate(moments, 1):
+        path = WORK / ("test%d.jpg" % i)
+        scene = {"picture": moment, "who": ["Chidi"]}
+        pictures.make_picture(pictures.prompt_for(settings["picture_style"], characters, scene), path)
+        publish.send_file("sendPhoto", "photo", path, "Test picture %d of 3: %s" % (i, moment))
+
+
+def next_idea(history):
+    ideas = [line.strip() for line in (BASE / "ideas.txt").read_text(encoding="utf-8").splitlines() if line.strip()]
+    done = {h.get("idea") for h in history}
+    return next((i for i in ideas if i not in done), "invent a fresh night-time legend")
+
+
+def episode(settings):
+    history = load("history.json")
+    idea = next_idea(history)
+    tale = story.write_story(settings, idea, [h["title"] for h in history])
+    scenes = tale["scenes"]
+    print("Story:", tale["title"], "-", len(scenes), "scenes", flush=True)
+
+    images, audios = [], []
+    for i, scene in enumerate(scenes):
+        image, audio = WORK / ("p%03d.jpg" % i), WORK / ("s%03d.mp3" % i)
+        pictures.make_picture(pictures.prompt_for(settings["picture_style"], tale["characters"], scene), image)
+        video.speak(scene["narration"], audio, settings)
+        images.append(image)
+        audios.append(audio)
+        print("scene", i + 1, "of", len(scenes), flush=True)
+
+    lines = [s["narration"] for s in scenes]
+    full = video.assemble(WORK, "full", images, audios, lines, vertical=False)
+    shorts = []
+    for n, part in enumerate(video.split_for_shorts(audios, settings["shorts"]), 1):
+        shorts.append(video.assemble(WORK, "short%d" % n, [images[i] for i in part],
+                                     [audios[i] for i in part], [lines[i] for i in part], vertical=True))
+
+    run_id = uuid.uuid4().hex[:10]
+    for n, short in enumerate(shorts, 1):
+        publish.send_file("sendVideo", "video", short, "Short %d: %s" % (n, tale["title"]))
+    small = WORK / "preview.mp4"
+    video.preview(full, small)
+    minutes = settings["reject_minutes"]
+    if publish.youtube_ready():
+        note = "Posts to YouTube in %d minutes unless you tap Reject." % minutes
+        buttons = [{"text": "❌ Reject", "callback_data": "rej:" + run_id}]
+    else:
+        note, buttons = "YouTube is not connected yet, so nothing will be posted.", None
+    publish.send_file("sendVideo", "video", small, "%s\n\n%s" % (tale["title"], note), buttons)
+
+    result = "not posted (YouTube not connected)"
+    if publish.youtube_ready():
+        if publish.rejected_within(minutes, run_id):
+            publish.say("Rejected. Nothing was posted: " + tale["title"])
+            result = "rejected"
+        else:
+            description = "%s\n\n#scarystories #africantales" % tale["description"]
+            vid = publish.upload(full, tale["title"], description)
+            publish.say("Posted: https://youtu.be/" + vid)
+            result = vid
+            now = datetime.now(timezone.utc)
+            for n, short in enumerate(shorts, 1):
+                when = (now + timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                try:
+                    publish.upload(short, "%s (Part %d) #Shorts" % (tale["title"][:75], n),
+                                   "Full story: https://youtu.be/%s\n\n#scarystories" % vid, publish_at=when)
+                    publish.say("Short %d is scheduled for %d day(s) from now." % (n, n))
+                except Exception as e:
+                    publish.say("Short %d did not upload: %s" % (n, str(e)[:200]))
+
+    history.append({"title": tale["title"], "idea": idea, "result": result,
+                    "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")})
+    (BASE / "history.json").write_text(json.dumps(history, indent=1), encoding="utf-8")
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else "test-pictures"
+    needed = ["CF_ACCOUNT_ID", "CF_API_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
+    if mode == "episode":
+        needed.append("GEMINI_API_KEY")
+    missing = [k for k in needed if not os.environ.get(k)]
+    if missing:
+        sys.exit("Add these secrets first: " + ", ".join(missing))
+    WORK.mkdir(exist_ok=True)
+    settings = load("settings.json")
+    try:
+        test_pictures(settings) if mode == "test-pictures" else episode(settings)
+    except Exception as e:
+        try:
+            publish.say("The robot stopped: %s" % str(e)[:500])
+        except Exception:
+            pass
+        raise
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,50 @@
+name: Scary Bricks robot
+
+on:
+  schedule:
+    - cron: "0 15 * * 5"    # Fridays, 4 pm Nigeria time
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "What to make"
+        type: choice
+        default: test-pictures
+        options: [test-pictures, episode]
+
+concurrency:
+  group: scary-bricks
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core || true
+      - run: pip install -r requirements.txt
+      - name: Run the robot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python robot.py ${{ inputs.mode || 'episode' }}
+      - name: Remember which stories were made
+        run: |
+          git config user.name "scary-bricks-robot"
+          git config user.email "robot@users.noreply.github.com"
+          git add history.json
+          git diff --cached --quiet || (git commit -m "Robot notes" && git pull --rebase && git push)
