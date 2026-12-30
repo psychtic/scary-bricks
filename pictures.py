@@ -14,9 +14,9 @@ MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
 MAX_REFERENCES = 4
 
 
-def make_picture(prompt, path, references=()):
+def make_picture(prompt, path, references=(), size=(1024, 1024)):
     url = "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s" % (os.environ["CF_ACCOUNT_ID"], MODEL)
-    fields = [("prompt", (None, prompt[:2048])), ("width", (None, "1024")), ("height", (None, "1024"))]
+    fields = [("prompt", (None, prompt[:2048])), ("width", (None, str(size[0]))), ("height", (None, str(size[1])))]
     for i, ref in enumerate(references[:MAX_REFERENCES]):
         fields.append(("input_image_%d" % i, (ref.name, ref.read_bytes(), "image/jpeg")))
     problem = ""
@@ -59,4 +59,4 @@ def scene_picture(style, characters, scene, refs, path):
     who = [n for n in scene.get("who", []) if n in refs]
     looks = " ".join("%s is the same figure as in image %d (%s): identical rounded head shape, face, hair, clothes and colours. Change only the pose and facial expression."
                      % (n, i, characters[n]) for i, n in enumerate(who))
-    make_picture("%s. Scene: %s. %s" % (style, scene["picture"], looks), path, [refs[n] for n in who])
+    make_picture("%s. Scene: %s. %s" % (style, scene["picture"], looks), path, [refs[n] for n in who], size=(1280, 720))

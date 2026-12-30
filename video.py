@@ -49,10 +49,10 @@ def scene_clip(image, frames, index, out, vertical):
     if vertical:
         graph = ("[0:v]split[a][b];"
                  "[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3,eq=brightness=-0.2[bg];"
-                 "[b]scale=2160:2160,%s:s=1080x1080[fg];"
+                 "[b]scale=-2:2160,crop=2160:2160,%s:s=1080x1080[fg];"
                  "[bg][fg]overlay=0:(H-h)/2,format=yuv420p" % move)
     else:
-        graph = "[0:v]scale=2400:2400,crop=2400:1350,%s:s=1920x1080,format=yuv420p" % move
+        graph = "[0:v]scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,%s:s=1920x1080,format=yuv420p" % move
     run(["ffmpeg", "-y", "-i", str(image), "-filter_complex", graph, "-frames:v", str(frames),
          "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)])
 
