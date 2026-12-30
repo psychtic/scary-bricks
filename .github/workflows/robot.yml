@@ -9,7 +9,7 @@ on:
         description: "What to make"
         type: choice
         default: test-pictures
-        options: [test-pictures, episode]
+        options: [test-pictures, test-voice, episode]
 
 concurrency:
   group: scary-bricks

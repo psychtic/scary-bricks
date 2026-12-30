@@ -38,22 +38,41 @@ def speak(text, path, settings):
 
 
 def scene_frames(audio):
-    return math.ceil((seconds(audio) + 0.35) * FPS)
+    return math.ceil((seconds(audio) + 0.15) * FPS)
 
 
-def scene_clip(image, frames, index, out, vertical):
-    """One picture with a slow zoom. Zoom direction alternates."""
+def make_fog(path):
+    """A soft cloudy texture, twice as wide as the video, that drifts across it."""
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "nullsrc=s=96x27,format=gray,geq=lum='random(1)*255'",
+         "-vf", "scale=3840:1080:flags=bicubic,format=rgba,colorchannelmixer=aa=0.13", "-frames:v", "1", str(path)])
+
+
+def scene_clip(image, frames, index, out, vertical, effect="none"):
+    """One picture brought to life: slow zoom, drifting fog, lantern flicker and scary effects."""
     step = 0.12 / frames
     zoom = "1+%f*on" % step if index % 2 == 0 else "1.12-%f*on" % step
+    if effect == "zoom":  # sudden punch in
+        zoom = "min(1.3,1+on*0.025)"
     move = "zoompan=z='%s':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=%d:fps=%d" % (zoom, frames, FPS)
     if vertical:
         graph = ("[0:v]split[a][b];"
                  "[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:3,eq=brightness=-0.2[bg];"
                  "[b]scale=-2:2160,crop=2160:2160,%s:s=1080x1080[fg];"
-                 "[bg][fg]overlay=0:(H-h)/2,format=yuv420p" % move)
+                 "[bg][fg]overlay=0:(H-h)/2" % move)
     else:
-        graph = "[0:v]scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,%s:s=1920x1080,format=yuv420p" % move
-    run(["ffmpeg", "-y", "-i", str(image), "-filter_complex", graph, "-frames:v", str(frames),
+        graph = "[0:v]scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,%s:s=1920x1080" % move
+    fog = out.parent / "fog.png"
+    if not fog.exists():
+        make_fog(fog)
+    light = "0.025*sin(n*0.7)*sin(n*0.23)"  # lantern flicker
+    if effect == "lightning":
+        light = "if(between(n,8,11)+between(n,16,18),0.45,%s)" % light
+    graph += "[scene];[scene][1:v]overlay=x='-mod(n*1.5+%d,1900)':y=(H-h)/2," % (index * 137 % 900)
+    graph += "eq=brightness='%s':eval=frame" % light
+    if effect == "shake":
+        graph += ",crop=iw-48:ih-48:24+18*sin(n*2.9):24+14*sin(n*3.7),scale=%s" % ("1080:1920" if vertical else "1920:1080")
+    graph += ",format=yuv420p"
+    run(["ffmpeg", "-y", "-i", str(image), "-i", str(fog), "-filter_complex", graph, "-frames:v", str(frames),
          "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out)])
 
 
@@ -83,7 +102,7 @@ def write_captions(lines, lengths, path, vertical):
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
-def assemble(work, name, images, audios, lines, vertical):
+def assemble(work, name, images, audios, lines, vertical, effects=None):
     """Join scenes, add the voice, a low eerie hum and captions. Returns the mp4."""
     clips, wavs, lengths = [], [], []
     for i, (image, audio) in enumerate(zip(images, audios)):
@@ -91,7 +110,7 @@ def assemble(work, name, images, audios, lines, vertical):
         length = frames / FPS
         clip = work / ("%s_%03d.mp4" % (name, i))
         wav = work / ("%s_%03d.wav" % (name, i))
-        scene_clip(image, frames, i, clip, vertical)
+        scene_clip(image, frames, i, clip, vertical, effects[i] if effects else "none")
         run(["ffmpeg", "-y", "-i", str(audio), "-af", "apad", "-t", "%.6f" % length,
              "-ar", "44100", "-ac", "2", str(wav)])
         clips.append(clip)

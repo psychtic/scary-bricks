@@ -1,4 +1,4 @@
-"""python robot.py test-pictures | episode"""
+"""python robot.py test-pictures | test-voice | episode"""
 import json
 import os
 import sys
@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import narration
 import pictures
 import publish
 import story
@@ -35,6 +36,19 @@ def test_pictures(settings):
         publish.send_file("sendPhoto", "photo", path, "Test picture %d of 3: %s" % (i, moment))
 
 
+def test_voice(settings):
+    """A short sample of the storyteller, sent to Telegram."""
+    lines = ["Listen closely... because Chidi did not.",
+             "It was past midnight when the first knock came. Soft. Polite.",
+             "Then... his mother's voice. \"Chidi, my son. Open the door.\"",
+             "But his mother... was on the phone. And she was screaming at him not to move."]
+    audios, note = narration.narrate(lines, WORK, settings)
+    (WORK / "voice.txt").write_text("".join("file '%s'\n" % a.name for a in audios))
+    out = WORK / "voice.mp3"
+    video.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "voice.txt", "voice.mp3"], cwd=WORK)
+    publish.send_file("sendAudio", "audio", out, note)
+
+
 def next_idea(history):
     ideas = [line.strip() for line in (BASE / "ideas.txt").read_text(encoding="utf-8").splitlines() if line.strip()]
     done = {h.get("idea") for h in history}
@@ -49,21 +63,22 @@ def episode(settings):
     print("Story:", tale["title"], "-", len(scenes), "scenes", flush=True)
 
     refs = pictures.portraits(settings["picture_style"], tale["characters"], WORK)
-    images, audios = [], []
+    images = []
     for i, scene in enumerate(scenes):
-        image, audio = WORK / ("p%03d.jpg" % i), WORK / ("s%03d.mp3" % i)
+        image = WORK / ("p%03d.jpg" % i)
         pictures.scene_picture(settings["picture_style"], tale["characters"], scene, refs, image)
-        video.speak(scene["narration"], audio, settings)
         images.append(image)
-        audios.append(audio)
         print("scene", i + 1, "of", len(scenes), flush=True)
 
     lines = [s["narration"] for s in scenes]
-    full = video.assemble(WORK, "full", images, audios, lines, vertical=False)
+    audios, voice_note = narration.narrate(lines, WORK, settings)
+    publish.say(voice_note)
+    effects = [s.get("effect", "none") for s in scenes]
+    full = video.assemble(WORK, "full", images, audios, lines, False, effects)
     shorts = []
     for n, part in enumerate(video.split_for_shorts(audios, settings["shorts"]), 1):
         shorts.append(video.assemble(WORK, "short%d" % n, [images[i] for i in part],
-                                     [audios[i] for i in part], [lines[i] for i in part], vertical=True))
+                                     [audios[i] for i in part], [lines[i] for i in part], True, [effects[i] for i in part]))
 
     run_id = uuid.uuid4().hex[:10]
     for n, short in enumerate(shorts, 1):
@@ -108,13 +123,15 @@ def main():
     needed = ["CF_ACCOUNT_ID", "CF_API_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
     if mode == "episode":
         needed.append("GEMINI_API_KEY")
+    if mode == "test-voice":
+        needed = ["GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
     missing = [k for k in needed if not os.environ.get(k)]
     if missing:
         sys.exit("Add these secrets first: " + ", ".join(missing))
     WORK.mkdir(exist_ok=True)
     settings = load("settings.json")
     try:
-        test_pictures(settings) if mode == "test-pictures" else episode(settings)
+        {"test-pictures": test_pictures, "test-voice": test_voice, "episode": episode}[mode](settings)
     except Exception as e:
         try:
             publish.say("The robot stopped: %s" % str(e)[:500])

@@ -14,6 +14,8 @@ Rules:
 - About {words} words of narration in total, in 40 to 50 scenes of 10 to 22 words each.
 - The first sentence must be a strong hook. No greetings, no "welcome".
 - Plant an open question every few scenes and end with a twist.
+- Write it the way a person tells a story aloud: short sentences, pauses with "...", talking to the listener.
+- Give each scene an "effect": "none" for most, "shake" for terror, "lightning" for a shock, "zoom" for a sudden reveal.
 - At most 3 characters. Never mention any toy brand. Toy figures have rounded heads.
 - Each "picture" starts with the place (for example "Inside a small dim bedroom"), says the facial
   expression of anyone in it, and keeps the same room described the same way across scenes.
@@ -22,7 +24,7 @@ Return JSON only:
 {{"title": "max 70 characters",
  "description": "2 sentences",
  "characters": {{"Name": "exact look: age, skin, hair, clothes and colours"}},
- "scenes": [{{"narration": "...", "picture": "what we see, one moment, no dialogue text", "who": ["Name"]}}]}}
+ "scenes": [{{"narration": "...", "picture": "what we see, one moment, no dialogue text", "who": ["Name"], "effect": "none"}}]}}
 """
 
 
