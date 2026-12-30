@@ -6,6 +6,11 @@
   "words_per_story": 720,
   "reject_minutes": 30,
   "shorts": 3,
-  "picture_style": "3D render of an original chunky wooden-and-plastic block toy world, small square-headed toy figures with painted faces and mitten hands, miniature diorama, night-time African village, cinematic moonlight and lantern glow, spooky but child-safe, subject centred, no text, no logos, no blood",
-  "models": ["gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]
+  "picture_style": "3D render of an original chunky block toy world, toy figures with smooth rounded heads, moulded hair, sculpted friendly-proportioned faces and rounded mitten hands, miniature diorama, night, cinematic moonlight and lantern glow, deep shadows, spooky but child-safe, only the characters named in the scene are present, no text, no logos, no blood",
+  "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite"
+  ]
 }

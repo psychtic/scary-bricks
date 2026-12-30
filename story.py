@@ -14,7 +14,9 @@ Rules:
 - About {words} words of narration in total, in 40 to 50 scenes of 10 to 22 words each.
 - The first sentence must be a strong hook. No greetings, no "welcome".
 - Plant an open question every few scenes and end with a twist.
-- At most 3 characters. Never mention any toy brand.
+- At most 3 characters. Never mention any toy brand. Toy figures have rounded heads.
+- Each "picture" starts with the place (for example "Inside a small dim bedroom"), says the facial
+  expression of anyone in it, and keeps the same room described the same way across scenes.
 
 Return JSON only:
 {{"title": "max 70 characters",

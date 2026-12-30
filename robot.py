@@ -21,10 +21,11 @@ def load(name):
 
 def test_pictures(settings):
     """Three pictures of the same boy, to check he looks the same each time."""
-    characters = {"Chidi": "a 10 year old Nigerian boy toy figure, dark brown square head, short black hair, "
+    characters = {"Chidi": "a 10 year old Nigerian boy toy figure, dark brown rounded head, short black hair, "
                            "red pyjama shirt, blue shorts"}
-    moments = ["Chidi sits on his bed holding a small phone", "Chidi stands facing a closed wooden door at night",
-               "Chidi hides under a table holding a lantern"]
+    moments = ["Inside a small dim bedroom, Chidi sits on his bed holding a phone, looking worried",
+               "Inside a dark house, Chidi stands before a closed wooden door, eyes wide with fear",
+               "Inside a dark kitchen, Chidi crouches under a table holding a lantern, frightened"]
     refs = pictures.portraits(settings["picture_style"], characters, WORK)
     publish.send_file("sendPhoto", "photo", refs["Chidi"], "This is Chidi. The next 3 should match him.")
     for i, moment in enumerate(moments, 1):

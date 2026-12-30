@@ -57,6 +57,6 @@ def portraits(style, characters, folder):
 
 def scene_picture(style, characters, scene, refs, path):
     who = [n for n in scene.get("who", []) if n in refs]
-    looks = " ".join("%s is the same figure as in image %d (%s): identical face, hair, clothes and colours."
+    looks = " ".join("%s is the same figure as in image %d (%s): identical rounded head shape, face, hair, clothes and colours. Change only the pose and facial expression."
                      % (n, i, characters[n]) for i, n in enumerate(who))
     make_picture("%s. Scene: %s. %s" % (style, scene["picture"], looks), path, [refs[n] for n in who])
