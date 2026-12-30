@@ -25,10 +25,12 @@ def test_pictures(settings):
                            "red pyjama shirt, blue shorts"}
     moments = ["Chidi sits on his bed holding a small phone", "Chidi stands facing a closed wooden door at night",
                "Chidi hides under a table holding a lantern"]
+    refs = pictures.portraits(settings["picture_style"], characters, WORK)
+    publish.send_file("sendPhoto", "photo", refs["Chidi"], "This is Chidi. The next 3 should match him.")
     for i, moment in enumerate(moments, 1):
         path = WORK / ("test%d.jpg" % i)
         scene = {"picture": moment, "who": ["Chidi"]}
-        pictures.make_picture(pictures.prompt_for(settings["picture_style"], characters, scene), path)
+        pictures.scene_picture(settings["picture_style"], characters, scene, refs, path)
         publish.send_file("sendPhoto", "photo", path, "Test picture %d of 3: %s" % (i, moment))
 
 
@@ -45,10 +47,11 @@ def episode(settings):
     scenes = tale["scenes"]
     print("Story:", tale["title"], "-", len(scenes), "scenes", flush=True)
 
+    refs = pictures.portraits(settings["picture_style"], tale["characters"], WORK)
     images, audios = [], []
     for i, scene in enumerate(scenes):
         image, audio = WORK / ("p%03d.jpg" % i), WORK / ("s%03d.mp3" % i)
-        pictures.make_picture(pictures.prompt_for(settings["picture_style"], tale["characters"], scene), image)
+        pictures.scene_picture(settings["picture_style"], tale["characters"], scene, refs, image)
         video.speak(scene["narration"], audio, settings)
         images.append(image)
         audios.append(audio)
