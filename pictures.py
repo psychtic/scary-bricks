@@ -14,13 +14,13 @@ def prompt_for(style, characters, scene):
     return ("%s. %s. Scene: %s" % (style, looks, scene["picture"]))[:2048]
 
 
-def make_picture(prompt, path, seed=7):
+def make_picture(prompt, path):
     url = "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s" % (os.environ["CF_ACCOUNT_ID"], MODEL)
     problem = ""
     for attempt in range(4):
         try:
             r = requests.post(url, headers={"Authorization": "Bearer " + os.environ["CF_API_TOKEN"]},
-                              json={"prompt": prompt, "steps": 4, "seed": seed}, timeout=180)
+                              json={"prompt": prompt, "steps": 4}, timeout=180)
             if r.ok:
                 path.write_bytes(base64.b64decode(r.json()["result"]["image"]))
                 return
